@@ -216,7 +216,11 @@ object SubTubeEngine {
             }
         }
 
-        if (allowRetry && isBotWall(lastErr?.message)) {
+        fun isRetryableExtractErr(msg: String?): Boolean {
+            val m = msg.orEmpty().lowercase()
+            return isBotWall(m) || "requested format is not available" in m || "format is not available" in m
+        }
+        if (allowRetry && isRetryableExtractErr(lastErr?.message)) {
             log("Bot/sign-in wall hit; retrying fallback chain once...")
             try {
                 SubTubeApp.initDeferred.await().getOrThrow()
