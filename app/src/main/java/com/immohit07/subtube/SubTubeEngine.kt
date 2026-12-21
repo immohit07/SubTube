@@ -137,16 +137,7 @@ object SubTubeEngine {
                     )
                 }
                 SubTubeApp.initDeferred.await().getOrThrow()
-                val infoReq = YoutubeDLRequest(url).apply {
-                    addOption("--dump-single-json")
-                    addOption("--no-playlist")
-                    addOption("--skip-download")
-                    addOption("--no-warnings")
-                }
-                val infoRes = YoutubeDL.getInstance().execute(infoReq, PROCESS_ID)
-                val jsonText = infoRes.out.trim().lines().lastOrNull { it.trim().startsWith("{") }
-                    ?: throw IllegalStateException("Could not fetch video info.")
-                val info = JSONObject(jsonText)
+                val info = executeInfoWithFallback(appContext, url)
                 val title = info.optString("title", "YouTube_Video")
                 val (options, audioLabel) = parseAvailableQualities(info)
                 if (options.isEmpty()) throw IllegalStateException("No playable quality found.")
@@ -171,6 +162,55 @@ object SubTubeEngine {
                 }
             }
         }
+    }
+
+
+    private suspend fun executeInfoWithFallback(
+        context: Context,
+        url: String,
+        allowUpdateRetry: Boolean = true
+    ): JSONObject {
+        val clients = listOf("android", "tv_embedded", "ios", "web")
+        var lastErr: Exception? = null
+
+        fun isBotWall(msg: String?): Boolean {
+            val m = msg.orEmpty().lowercase()
+            return "sign in" in m || "bot" in m || "confirm you’re not a bot" in m || "confirm you're not a bot" in m
+        }
+
+        for ((idx, client) in clients.withIndex()) {
+            try {
+                val req = YoutubeDLRequest(url).apply {
+                    addOption("--dump-single-json")
+                    addOption("--no-playlist")
+                    addOption("--skip-download")
+                    addOption("--no-warnings")
+                    addOption("--extractor-args", "youtube:player_client=$client")
+                }
+                val res = YoutubeDL.getInstance().execute(req, PROCESS_ID)
+                val jsonText = res.out.trim().lines().lastOrNull { it.trim().startsWith("{") }
+                    ?: throw IllegalStateException("Could not fetch video info.")
+                return JSONObject(jsonText)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastErr = e
+                log("Client $client failed: ${e.message}")
+                if (idx == clients.lastIndex) break
+            }
+        }
+
+        if (allowUpdateRetry && isBotWall(lastErr?.message)) {
+            log("Bot/sign-in wall hit; silently updating yt-dlp once...")
+            try {
+                YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext)
+                return executeInfoWithFallback(context, url, allowUpdateRetry = false)
+            } catch (ue: Exception) {
+                log("Silent update retry failed: ${ue.message}")
+            }
+        }
+
+        throw (lastErr ?: IllegalStateException("Could not fetch video info."))
     }
 
     private fun parseAvailableQualities(info: JSONObject): Pair<List<QualityOption>, String> {
@@ -293,16 +333,7 @@ object SubTubeEngine {
                 SubTubeApp.initDeferred.await().getOrThrow()
 
                 val info = if (url == cachedUrl && cachedInfo != null) cachedInfo!! else {
-                    val infoReq = YoutubeDLRequest(url).apply {
-                        addOption("--dump-single-json")
-                        addOption("--no-playlist")
-                        addOption("--skip-download")
-                        addOption("--no-warnings")
-                    }
-                    val infoRes = YoutubeDL.getInstance().execute(infoReq, PROCESS_ID)
-                    val jsonText = infoRes.out.trim().lines().lastOrNull { it.trim().startsWith("{") }
-                        ?: throw IllegalStateException("Could not fetch video info.")
-                    JSONObject(jsonText).also { cachedUrl = url; cachedInfo = it }
+executeInfoWithFallback(appContext, url).also { cachedUrl = url; cachedInfo = it }
                 }
 
                 val title = info.optString("title", "YouTube_Video")
