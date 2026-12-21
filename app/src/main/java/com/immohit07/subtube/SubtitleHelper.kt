@@ -202,66 +202,24 @@ object SubtitleHelper {
     private var bingTok = ""
     private var bingTs = 0L
 
-    suspend fun translateCues(
-        cues: List<Cue>,
-        target: String,
-        onProgress: (Int, Int, Int) -> Unit
-    ): List<Cue> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val total = cues.size
-        if (total == 0) return@withContext emptyList()
-
-        val targetLang = TranslateLanguage.fromLanguageTag(target) ?: TranslateLanguage.HINDI
-        val sample = cues.asSequence()
-            .map { cleanText(it.text) }
-            .filter { it.length > 3 }
-            .take(8)
-            .joinToString(" ")
-
-        val langId = LanguageIdentification.getClient()
-        val srcLang = try {
-            val tag = if (sample.isNotBlank()) Tasks.await(langId.identifyLanguage(sample)) else "en"
-            if (tag == "und") TranslateLanguage.ENGLISH
-            else TranslateLanguage.fromLanguageTag(tag) ?: TranslateLanguage.ENGLISH
-        } catch (_: Exception) {
-            TranslateLanguage.ENGLISH
-        } finally {
-            langId.close()
-        }
-
-        if (srcLang == targetLang) {
-            onProgress(100, total, total)
-            return@withContext cues
-        }
-
-        val options = TranslatorOptions.Builder()
-            .setSourceLanguage(srcLang)
-            .setTargetLanguage(targetLang)
-            .build()
-        val translator = Translation.getClient(options)
-
+    suspend fun translateCues(cues: List<Cue>, target: String, onProgress: (Int, Int, Int) -> Unit): List<Cue> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val total = cues.size; if (total == 0) return@withContext emptyList()
+        val tl = TranslateLanguage.fromLanguageTag(target) ?: TranslateLanguage.HINDI
+        val smp = cues.asSequence().map { cleanText(it.text) }.filter { it.length > 3 }.take(8).joinToString(" ")
+        val lid = LanguageIdentification.getClient()
+        val sl = try { val t = if (smp.isNotBlank()) Tasks.await(lid.identifyLanguage(smp)) else "en"; if (t == "und") TranslateLanguage.ENGLISH else TranslateLanguage.fromLanguageTag(t) ?: TranslateLanguage.ENGLISH } catch (_: Exception) { TranslateLanguage.ENGLISH } finally { lid.close() }
+        if (sl == tl) { onProgress(100, total, total); return@withContext cues }
+        val tr = Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(sl).setTargetLanguage(tl).build())
         try {
             onProgress(1, 0, total)
-            Tasks.await(translator.downloadModelIfNeeded(DownloadConditions.Builder().build()))
-            val out = ArrayList<Cue>(total)
-            for (i in cues.indices) {
-                val clean = cleanText(cues[i].text)
-                val translated = if (clean.isBlank()) {
-                    ""
-                } else {
-                    try {
-                        Tasks.await(translator.translate(clean))
-                    } catch (_: Exception) {
-                        clean
-                    }
-                }
-                out.add(Cue(cues[i].timing, translated))
-                val done = i + 1
-                onProgress(((done * 100) / total).coerceIn(1, 100), done, total)
+            Tasks.await(tr.downloadModelIfNeeded(DownloadConditions.Builder().build()))
+            cues.mapIndexed { i, cue ->
+                val c = cleanText(cue.text)
+                val t = if (c.isBlank()) "" else try { Tasks.await(tr.translate(c)) } catch (_: Exception) { c }
+                onProgress((((i + 1) * 100) / total).coerceIn(1, 100), i + 1, total)
+                Cue(cue.timing, t)
             }
-            out
-        } finally {
-            translator.close()
-        }
+        } finally { tr.close() }
     }
     fun saveSrt(cues: List<Cue>, file: File) {
         file.bufferedWriter(Charsets.UTF_8).use { w ->
