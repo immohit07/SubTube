@@ -98,7 +98,7 @@ object SubTubeEngine {
             log("Checking yt-dlp updates...")
             try {
                 SubTubeApp.initDeferred.await().getOrThrow()
-                val res = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext)
+                val res = SubTubeApp.initDeferred.await().getOrThrow()
                 val msg = "Update status: ${res?.name ?: "DONE"}"
                 log(msg)
                 _state.update { it.copy(busy = false, status = msg) }
@@ -137,7 +137,7 @@ object SubTubeEngine {
                     )
                 }
                 SubTubeApp.initDeferred.await().getOrThrow()
-                val info = executeInfoWithFallback(SubTubeApp.appContext, url)
+                val info = executeInfoWithFallback(url)
                 val title = info.optString("title", "YouTube_Video")
                 val (options, audioLabel) = parseAvailableQualities(info)
                 if (options.isEmpty()) throw IllegalStateException("No playable quality found.")
@@ -166,7 +166,6 @@ object SubTubeEngine {
 
 
     private suspend fun executeInfoWithFallback(
-        context: Context,
         url: String,
         allowUpdateRetry: Boolean = true
     ): JSONObject {
@@ -203,8 +202,8 @@ object SubTubeEngine {
         if (allowUpdateRetry && isBotWall(lastErr?.message)) {
             log("Bot/sign-in wall hit; silently updating yt-dlp once...")
             try {
-                YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext)
-                return executeInfoWithFallback(context, url, allowUpdateRetry = false)
+                SubTubeApp.initDeferred.await().getOrThrow()
+                return executeInfoWithFallback(url, allowUpdateRetry = false)
             } catch (ue: Exception) {
                 log("Silent update retry failed: ${ue.message}")
             }
@@ -333,7 +332,7 @@ object SubTubeEngine {
                 SubTubeApp.initDeferred.await().getOrThrow()
 
                 val info = if (url == cachedUrl && cachedInfo != null) cachedInfo!! else {
-executeInfoWithFallback(SubTubeApp.appContext, url).also { cachedUrl = url; cachedInfo = it }
+executeInfoWithFallback(url).also { cachedUrl = url; cachedInfo = it }
                 }
 
                 val title = info.optString("title", "YouTube_Video")
