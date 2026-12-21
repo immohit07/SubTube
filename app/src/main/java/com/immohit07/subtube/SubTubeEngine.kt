@@ -98,7 +98,7 @@ object SubTubeEngine {
             log("Checking yt-dlp updates...")
             try {
                 SubTubeApp.initDeferred.await().getOrThrow()
-                val res = SubTubeApp.initDeferred.await().getOrThrow()
+                val res = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext)
                 val msg = "Update status: ${res?.name ?: "DONE"}"
                 log(msg)
                 _state.update { it.copy(busy = false, status = msg) }
@@ -167,7 +167,7 @@ object SubTubeEngine {
 
     private suspend fun executeInfoWithFallback(
         url: String,
-        allowUpdateRetry: Boolean = true
+        allowRetry: Boolean = true
     ): JSONObject {
         val clients = listOf("android", "tv_embedded", "ios", "web")
         var lastErr: Exception? = null
@@ -177,7 +177,7 @@ object SubTubeEngine {
             return "sign in" in m || "bot" in m || "confirm you’re not a bot" in m || "confirm you're not a bot" in m
         }
 
-        for ((idx, client) in clients.withIndex()) {
+        for (client in clients) {
             try {
                 val req = YoutubeDLRequest(url).apply {
                     addOption("--dump-single-json")
@@ -190,22 +190,23 @@ object SubTubeEngine {
                 val jsonText = res.out.trim().lines().lastOrNull { it.trim().startsWith("{") }
                     ?: throw IllegalStateException("Could not fetch video info.")
                 return JSONObject(jsonText)
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 lastErr = e
                 log("Client $client failed: ${e.message}")
-                if (idx == clients.lastIndex) break
             }
         }
 
-        if (allowUpdateRetry && isBotWall(lastErr?.message)) {
-            log("Bot/sign-in wall hit; silently updating yt-dlp once...")
+        if (allowRetry && isBotWall(lastErr?.message)) {
+            log("Bot/sign-in wall hit; retrying fallback chain once...")
             try {
                 SubTubeApp.initDeferred.await().getOrThrow()
-                return executeInfoWithFallback(url, allowUpdateRetry = false)
-            } catch (ue: Exception) {
-                log("Silent update retry failed: ${ue.message}")
+                return executeInfoWithFallback(url, allowRetry = false)
+            } catch (re: CancellationException) {
+                throw re
+            } catch (re: Exception) {
+                lastErr = re
             }
         }
 
@@ -332,7 +333,7 @@ object SubTubeEngine {
                 SubTubeApp.initDeferred.await().getOrThrow()
 
                 val info = if (url == cachedUrl && cachedInfo != null) cachedInfo!! else {
-executeInfoWithFallback(url).also { cachedUrl = url; cachedInfo = it }
+                    executeInfoWithFallback(url).also { cachedUrl = url; cachedInfo = it }
                 }
 
                 val title = info.optString("title", "YouTube_Video")
