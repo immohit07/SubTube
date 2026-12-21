@@ -355,7 +355,7 @@ object SubTubeEngine {
                             }
                         }
                         lastPct = pct
-                        val spd = Regex("(\\d+(?:\\.\\d+)?\\s*[KMG]i?B/s)").find(line)?.value ?: ""
+                        val spd = Regex("""\d+(?:\.\d+)?\s*[KMG]i?B/s""").find(line)?.value ?: ""
                         val detail = if (spd.isNotBlank()) "$pct%  $spd" else "$pct%"
                         if (streamIdx <= 1) _state.update { it.copy(videoProgress = pct, videoDetail = detail) }
                         else _state.update { it.copy(audioProgress = pct, audioDetail = detail) }
