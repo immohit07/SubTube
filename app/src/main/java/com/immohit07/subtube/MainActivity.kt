@@ -88,7 +88,7 @@ class MainActivity : AppCompatActivity() {
                 lastAutoCheckedUrl = url
                 etUrl.setText(url)
                 SubTubeEngine.fetchQualities(url)
-            } else Toast.makeText(this, "Clipboard khali hai", Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show()
         }
 
         btnCheck.setOnClickListener {
@@ -118,9 +118,9 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, "video/*")
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }, "Video Play karo"))
+                }, "Play Video"))
             } catch (_: Exception) {
-                Toast.makeText(this, "Downloads/SubTube folder mein check karo", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Check Downloads/SubTube folder", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -179,8 +179,8 @@ class MainActivity : AppCompatActivity() {
                     renderQualityChips(st.qualities)
                 }
                 tvQualityHint.visibility = if (st.qualities.isEmpty()) View.VISIBLE else View.GONE
-                tvQualityHint.text = if (st.fetchingQualities) "Available qualities nikal rahe hain..."
-                    else "Link paste karo, available qualities yahan aa jayengi."
+                tvQualityHint.text = if (st.fetchingQualities) "Fetching available qualities..."
+                    else "Paste a YouTube link to load available qualities."
                 pbVideo.setProgressCompat(st.videoProgress, true)
                 tvVideoDetail.text = st.videoDetail
                 pbAudio.setProgressCompat(st.audioProgress, true)

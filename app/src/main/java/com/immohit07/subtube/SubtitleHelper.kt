@@ -194,32 +194,45 @@ object SubtitleHelper {
     }
 
     private fun gtxTranslate(text: String, target: String): String {
-        val url = URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$target&dt=t")
-        val body = "q=${URLEncoder.encode(text, "UTF-8")}".toByteArray(Charsets.UTF_8)
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            doOutput = true
-            connectTimeout = 15000
-            readTimeout = 15000
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)")
-            setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
+        val q = URLEncoder.encode(text, "UTF-8")
+        val urls = listOf(
+            "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$target&dt=t&q=$q",
+            "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=$target&q=$q"
+        )
+        for (u in urls) {
+            try {
+                val conn = (URL(u).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+                }
+                if (conn.responseCode != 200) continue
+                val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val root = JSONArray(raw)
+                val first = root.opt(0)
+                val sb = StringBuilder()
+                if (first is JSONArray) {
+                    for (i in 0 until first.length()) {
+                        val item = first.opt(i)
+                        if (item is JSONArray) sb.append(item.optString(0, ""))
+                        else if (item is String) sb.append(item)
+                    }
+                } else if (first is String) {
+                    sb.append(first)
+                }
+                val out = sb.toString().trim()
+                if (out.isNotEmpty()) return out
+            } catch (_: Exception) {}
         }
-        conn.outputStream.use { it.write(body) }
-        val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val arr = JSONArray(raw).optJSONArray(0) ?: return text
-        val sb = StringBuilder()
-        for (i in 0 until arr.length()) sb.append(arr.optJSONArray(i)?.optString(0, "") ?: "")
-        return sb.toString().trim().ifEmpty { text }
+        return ""
     }
 
     private suspend fun translateOne(text: String, target: String): String {
         repeat(2) { attempt ->
-            try {
-                val res = gtxTranslate(text, target)
-                if (res.isNotBlank()) return res
-            } catch (_: Exception) {
-                delay(350L * (attempt + 1))
-            }
+            val res = gtxTranslate(text, target)
+            if (res.isNotBlank()) return res
+            delay(400L * (attempt + 1))
         }
         return text
     }
@@ -228,21 +241,46 @@ object SubtitleHelper {
         cues: List<Cue>,
         target: String,
         onProgress: (Int, Int, Int) -> Unit
-    ): List<Cue> = coroutineScope {
+    ): List<Cue> {
         val total = cues.size
-        val done = AtomicInteger(0)
-        val sem = Semaphore(3)
+        val result = ArrayList<Cue>(total)
         onProgress(0, 0, total)
-        cues.map { cue ->
-            async(Dispatchers.IO) {
-                sem.withPermit {
-                    val tr = translateOne(cue.text, target)
-                    val d = done.incrementAndGet()
-                    onProgress(min(100, (d * 100) / max(1, total)), d, total)
-                    Cue(cue.timing, tr)
+
+        var idx = 0
+        while (idx < total) {
+            val batch = mutableListOf<Cue>()
+            var chars = 0
+            while (idx < total && batch.size < 12 && chars + cues[idx].text.length < 1100) {
+                batch.add(cues[idx])
+                chars += cues[idx].text.length + 2
+                idx++
+            }
+            if (batch.isEmpty()) {
+                batch.add(cues[idx])
+                idx++
+            }
+
+            val joined = batch.joinToString("\n") { it.text.replace("\n", " ").trim() }
+            val translated = gtxTranslate(joined, target)
+            val lines = if (translated.isNotBlank()) translated.lines() else emptyList()
+
+            if (lines.size == batch.size) {
+                for (i in batch.indices) {
+                    val t = lines[i].trim().ifEmpty { batch[i].text }
+                    result.add(Cue(batch[i].timing, t))
+                }
+            } else {
+                for (cue in batch) {
+                    result.add(Cue(cue.timing, translateOne(cue.text, target)))
+                    delay(120L)
                 }
             }
-        }.awaitAll()
+
+            val done = result.size
+            onProgress(min(100, (done * 100) / max(1, total)), done, total)
+            delay(180L)
+        }
+        return result
     }
 
     fun saveSrt(cues: List<Cue>, file: File) {
@@ -315,7 +353,7 @@ object SubtitleHelper {
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: throw IllegalStateException("Downloads mein file create nahi hui.")
+                ?: throw IllegalStateException("Failed to create file in Downloads.")
             resolver.openOutputStream(uri)?.use { out -> FileInputStream(src).use { inp -> inp.copyTo(out) } }
             values.clear()
             values.put(MediaStore.Downloads.IS_PENDING, 0)

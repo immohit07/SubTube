@@ -31,7 +31,7 @@
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:hint="YouTube Link paste karo" app:boxStrokeColor="@color/accent"
+                    android:hint="Paste YouTube link" app:boxStrokeColor="@color/accent"
                     app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp"
                     app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp">
                     <com.google.android.material.textfield.TextInputEditText android:id="@+id/etUrl"
@@ -49,7 +49,7 @@
                     <com.google.android.material.button.MaterialButton android:id="@+id/btnCheck"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1.2"
-                        android:layout_marginEnd="6dp" android:text="Check Quality" app:cornerRadius="12dp" />
+                        android:layout_marginEnd="6dp" android:text="Check" app:cornerRadius="12dp" />
                     <com.google.android.material.button.MaterialButton android:id="@+id/btnClear"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="wrap_content" android:layout_height="42dp"
@@ -69,7 +69,7 @@
 
                 <TextView android:id="@+id/tvQualityHint" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:layout_marginTop="6dp"
-                    android:text="Link paste karo, available qualities yahan aa jayengi."
+                    android:text="Paste a YouTube link to load available qualities."
                     android:textColor="@color/text_secondary" android:textSize="12sp" />
 
                 <com.google.android.material.chip.ChipGroup android:id="@+id/chipGroupQuality"
@@ -99,7 +99,7 @@
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="vertical" android:padding="16dp">
                 <TextView android:id="@+id/tvStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="Engine setup ho raha hai..."
+                    android:layout_height="wrap_content" android:text="Setting up engine..."
                     android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
                 <TextView android:id="@+id/tvTitle" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:layout_marginTop="4dp"

@@ -33,7 +33,7 @@ data class UiState(
     val engineReady: Boolean = false,
     val busy: Boolean = false,
     val fetchingQualities: Boolean = false,
-    val status: String = "Engine setup ho raha hai...",
+    val status: String = "Setting up engine...",
     val title: String = "",
     val qualities: List<QualityOption> = emptyList(),
     val audioInfo: String = "Audio: Best Opus",
@@ -62,9 +62,9 @@ object SubTubeEngine {
         scope.launch {
             val res = SubTubeApp.initDeferred.await()
             if (res.isSuccess) {
-                _state.update { it.copy(engineReady = true, status = "Ready! YouTube link paste ya Share karo.") }
+                _state.update { it.copy(engineReady = true, status = "Ready! Paste or share a YouTube link.") }
             } else {
-                _state.update { it.copy(engineReady = false, status = "Engine init fail: ${res.exceptionOrNull()?.message}") }
+                _state.update { it.copy(engineReady = false, status = "Engine init failed: ${res.exceptionOrNull()?.message}") }
             }
         }
     }
@@ -86,7 +86,7 @@ object SubTubeEngine {
         _state.update {
             it.copy(
                 title = "", qualities = emptyList(), audioInfo = "Audio: Best Opus",
-                status = if (it.engineReady) "Ready! YouTube link paste ya Share karo." else it.status
+                status = if (it.engineReady) "Ready! Paste or share a YouTube link." else it.status
             )
         }
     }
@@ -94,7 +94,7 @@ object SubTubeEngine {
     fun updateEngine(context: Context) {
         if (_state.value.busy) return
         activeJob = scope.launch {
-            _state.update { it.copy(busy = true, status = "yt-dlp update ho raha hai...") }
+            _state.update { it.copy(busy = true, status = "Updating yt-dlp...") }
             log("Checking yt-dlp updates...")
             try {
                 SubTubeApp.initDeferred.await().getOrThrow()
@@ -104,7 +104,7 @@ object SubTubeEngine {
                 _state.update { it.copy(busy = false, status = msg) }
             } catch (e: Exception) {
                 log("Update error: ${e.message}")
-                _state.update { it.copy(busy = false, status = "Update fail: ${e.message}") }
+                _state.update { it.copy(busy = false, status = "Update failed: ${e.message}") }
             }
         }
     }
@@ -113,7 +113,7 @@ object SubTubeEngine {
         try { YoutubeDL.getInstance().destroyProcessById(PROCESS_ID) } catch (_: Exception) {}
         activeJob?.cancel()
         activeJob = null
-        _state.update { it.copy(busy = false, fetchingQualities = false, status = "Rok diya gaya.") }
+        _state.update { it.copy(busy = false, fetchingQualities = false, status = "Cancelled.") }
         log("Cancelled by user.")
     }
 
@@ -121,7 +121,7 @@ object SubTubeEngine {
         if (_state.value.busy && !_state.value.fetchingQualities) return
         val url = extractUrl(rawInput)
         if (url.isBlank()) {
-            _state.update { it.copy(status = "Pehle YouTube link daalo!") }
+            _state.update { it.copy(status = "Please enter a YouTube link first.") }
             return
         }
         if (url == cachedUrl && cachedInfo != null && _state.value.qualities.isNotEmpty()) return
@@ -132,7 +132,7 @@ object SubTubeEngine {
                 _state.update {
                     it.copy(
                         busy = true, fetchingQualities = true,
-                        status = "Available qualities check ho rahi hain...",
+                        status = "Checking available qualities...",
                         qualities = emptyList(), savedUri = null, logs = "Checking: $url"
                     )
                 }
@@ -145,11 +145,11 @@ object SubTubeEngine {
                 }
                 val infoRes = YoutubeDL.getInstance().execute(infoReq, PROCESS_ID)
                 val jsonText = infoRes.out.trim().lines().lastOrNull { it.trim().startsWith("{") }
-                    ?: throw IllegalStateException("Video info nahi mila.")
+                    ?: throw IllegalStateException("Could not fetch video info.")
                 val info = JSONObject(jsonText)
                 val title = info.optString("title", "YouTube_Video")
                 val (options, audioLabel) = parseAvailableQualities(info)
-                if (options.isEmpty()) throw IllegalStateException("Koi playable quality nahi mili.")
+                if (options.isEmpty()) throw IllegalStateException("No playable quality found.")
 
                 cachedUrl = url
                 cachedInfo = info
@@ -159,7 +159,7 @@ object SubTubeEngine {
                     it.copy(
                         busy = false, fetchingQualities = false, title = title,
                         qualities = options, audioInfo = audioLabel,
-                        status = "Quality chuno aur Download dabao!"
+                        status = "Select a quality and tap Download."
                     )
                 }
             } catch (e: CancellationException) {
@@ -167,7 +167,7 @@ object SubTubeEngine {
             } catch (e: Exception) {
                 log("Info error: ${e.message}")
                 _state.update {
-                    it.copy(busy = false, fetchingQualities = false, status = "Qualities load nahi hui: ${e.message}")
+                    it.copy(busy = false, fetchingQualities = false, status = "Failed to load qualities: ${e.message}")
                 }
             }
         }
@@ -274,7 +274,7 @@ object SubTubeEngine {
         if (_state.value.busy) return
         val url = extractUrl(rawInput)
         if (url.isBlank()) {
-            _state.update { it.copy(status = "Pehle YouTube link daalo!") }
+            _state.update { it.copy(status = "Please enter a YouTube link first.") }
             return
         }
         val appCtx = context.applicationContext
@@ -284,7 +284,7 @@ object SubTubeEngine {
             try {
                 _state.update {
                     it.copy(
-                        busy = true, status = "Download shuru ho raha hai...",
+                        busy = true, status = "Starting download...",
                         videoProgress = 0, videoDetail = "0%", audioProgress = 0, audioDetail = "0%",
                         subLabel = "Subtitles Translate", subProgress = 0, subDetail = "0%",
                         savedUri = null, logs = "Downloading: ${selected?.label ?: "Best"}"
@@ -301,13 +301,13 @@ object SubTubeEngine {
                     }
                     val infoRes = YoutubeDL.getInstance().execute(infoReq, PROCESS_ID)
                     val jsonText = infoRes.out.trim().lines().lastOrNull { it.trim().startsWith("{") }
-                        ?: throw IllegalStateException("Video info nahi mila.")
+                        ?: throw IllegalStateException("Could not fetch video info.")
                     JSONObject(jsonText).also { cachedUrl = url; cachedInfo = it }
                 }
 
                 val title = info.optString("title", "YouTube_Video")
                 val safeTitle = SubtitleHelper.sanitizeFileName(title)
-                _state.update { it.copy(title = title, status = "Video download ho raha hai...") }
+                _state.update { it.copy(title = title, status = "Downloading video...") }
                 log("Title: $title")
 
                 val fmt = if (selected != null) {
@@ -333,13 +333,13 @@ object SubTubeEngine {
                         streamIdx++; lastPct = -1
                         if (streamIdx >= 2) {
                             _state.update {
-                                it.copy(status = "Best Opus audio download ho raha hai...", videoProgress = 100, videoDetail = "100% Done!")
+                                it.copy(status = "Downloading best Opus audio...", videoProgress = 100, videoDetail = "100% Done!")
                             }
                         }
                     } else if (line.contains("[Merger]") || line.contains("Merging formats")) {
                         _state.update {
                             it.copy(
-                                status = "Video aur Opus audio merge ho rahe hain...",
+                                status = "Merging video and Opus audio...",
                                 videoProgress = 100, videoDetail = "100% Done!",
                                 audioProgress = 100, audioDetail = "100% Done!"
                             )
@@ -351,7 +351,7 @@ object SubTubeEngine {
                         if (expectTwo && streamIdx == 1 && lastPct >= 95 && pct <= 15) {
                             streamIdx = 2
                             _state.update {
-                                it.copy(status = "Best Opus audio download ho raha hai...", videoProgress = 100, videoDetail = "100% Done!")
+                                it.copy(status = "Downloading best Opus audio...", videoProgress = 100, videoDetail = "100% Done!")
                             }
                         }
                         lastPct = pct
@@ -372,10 +372,10 @@ object SubTubeEngine {
                 val videoFile = workDir.listFiles()
                     ?.filter { it.isFile && it.name.startsWith("media.") && !it.name.endsWith(".part") }
                     ?.maxByOrNull { it.length() }
-                    ?: throw IllegalStateException("Downloaded video file nahi mili.")
+                    ?: throw IllegalStateException("Downloaded video file not found.")
 
                 log("Media ready (${SubtitleHelper.formatSize(videoFile.length())})")
-                _state.update { it.copy(status = "Subtitles dhundh rahe hain...") }
+                _state.update { it.copy(status = "Looking for subtitles...") }
 
                 var (hiCues, enCues, origCues) = SubtitleHelper.getTracksFromInfo(info, ::log)
                 if (hiCues == null && enCues == null && origCues == null) {
@@ -385,21 +385,21 @@ object SubTubeEngine {
 
                 var finalFile = videoFile
                 if (hiCues == null && enCues == null && origCues == null) {
-                    log("Subtitles nahi mile. Sirf video + audio save ho raha hai.")
+                    log("No subtitles found. Saving video and audio only.")
                 } else {
                     if (enCues != null && !SubtitleHelper.isMostlyLatin(enCues)) {
                         origCues = enCues; enCues = null
                     }
                     if (enCues == null) {
                         val src = hiCues ?: origCues!!
-                        _state.update { it.copy(status = "English subtitles translate ho rahe hain...", subLabel = "English Translate") }
+                        _state.update { it.copy(status = "Translating English subtitles...", subLabel = "English Translate") }
                         enCues = SubtitleHelper.translateCues(src, "en") { pct, d, t ->
                             _state.update { it.copy(subProgress = pct, subDetail = "$pct%  ($d/$t)") }
                         }
                     }
                     if (hiCues == null) {
                         val src = enCues ?: origCues!!
-                        _state.update { it.copy(status = "Hindi subtitles translate ho rahe hain...", subLabel = "Hindi Translate") }
+                        _state.update { it.copy(status = "Translating Hindi subtitles...", subLabel = "Hindi Translate") }
                         hiCues = SubtitleHelper.translateCues(src, "hi") { pct, d, t ->
                             _state.update { it.copy(subProgress = pct, subDetail = "$pct%  ($d/$t)") }
                         }
@@ -409,7 +409,7 @@ object SubTubeEngine {
                     SubtitleHelper.saveSrt(hiCues!!, hiSrt)
                     SubtitleHelper.saveSrt(enCues!!, enSrt)
 
-                    _state.update { it.copy(status = "Hindi & English subtitles merge ho rahe hain...") }
+                    _state.update { it.copy(status = "Merging Hindi & English subtitles...") }
                     val mergedFile = File(workDir, "merged.mkv")
                     if (SubtitleHelper.mergeWithFfmpeg(appCtx, videoFile, hiSrt, enSrt, mergedFile, ::log) &&
                         mergedFile.exists() && mergedFile.length() > 0L) {
@@ -418,13 +418,13 @@ object SubTubeEngine {
                     } else log("FFmpeg merge failed, original video saving.")
                 }
 
-                _state.update { it.copy(status = "Downloads/SubTube mein save ho raha hai...") }
+                _state.update { it.copy(status = "Saving to Downloads/SubTube...") }
                 val ext = finalFile.extension.ifBlank { "mkv" }
                 val savedUri = SubtitleHelper.saveToDownloads(appCtx, finalFile, "$safeTitle.$ext")
                 log("Saved: Downloads/SubTube/$safeTitle.$ext")
                 _state.update {
                     it.copy(
-                        busy = false, status = "Done! Downloads/SubTube mein save ho gaya.",
+                        busy = false, status = "Done! Saved to Downloads/SubTube.",
                         subProgress = if (hiCues != null || enCues != null) 100 else it.subProgress,
                         savedUri = savedUri
                     )
