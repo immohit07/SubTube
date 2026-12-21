@@ -110,7 +110,15 @@ object SubTubeEngine {
     }
 
     fun cancel() {
-        try { YoutubeDL.getInstance().destroyProcessById(PROCESS_ID) } catch (_: Exception) {}
+        try {
+            YoutubeDL.getInstance().destroyProcessById(PROCESS_ID)
+            synchronized(activeProcTags) {
+                activeProcTags.forEach { tag ->
+                    try { YoutubeDL.getInstance().destroyProcessById(tag) } catch (_: Exception) {}
+                }
+                activeProcTags.clear()
+            }
+        } catch (_: Exception) {}
         activeJob?.cancel()
         activeJob = null
         _state.update { it.copy(busy = false, fetchingQualities = false, status = "Cancelled.") }
@@ -165,6 +173,8 @@ object SubTubeEngine {
     }
 
 
+    private val activeProcTags = java.util.Collections.synchronizedList(mutableListOf<String>())
+
     private suspend fun executeInfoWithFallback(
         url: String,
         allowRetry: Boolean = true
@@ -184,9 +194,12 @@ object SubTubeEngine {
                     addOption("--no-playlist")
                     addOption("--skip-download")
                     addOption("--no-warnings")
+                    addOption("--ignore-config")
+                    addOption("-f", "bv*+ba/b")
                     addOption("--extractor-args", "youtube:player_client=$client")
                 }
                 val res = YoutubeDL.getInstance().execute(req, PROCESS_ID)
+                activeProcTags.remove(procTag)
                 val jsonText = res.out.trim().lines().lastOrNull { it.trim().startsWith("{") }
                     ?: throw IllegalStateException("Could not fetch video info.")
                 return JSONObject(jsonText)
