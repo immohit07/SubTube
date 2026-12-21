@@ -197,7 +197,8 @@ object SubTubeEngine {
                     addOption("--skip-download")
                     addOption("--no-warnings")
                     addOption("--ignore-config")
-                    addOption("-f", "bv*+ba/b")
+                    addOption("--extractor-retries", "2")
+                    addOption("--compat-options", "no-live-chat")
                     addOption("--extractor-args", "youtube:player_client=$client")
                 }
                 val res = YoutubeDL.getInstance().execute(req, procTag)
