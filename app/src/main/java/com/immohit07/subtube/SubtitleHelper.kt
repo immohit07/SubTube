@@ -193,92 +193,85 @@ object SubtitleHelper {
         }
     }
 
-    private fun gtxTranslate(text: String, target: String): String {
-        val q = URLEncoder.encode(text, "UTF-8")
-        val urls = listOf(
-            "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$target&dt=t&q=$q",
-            "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=$target&q=$q"
-        )
-        for (u in urls) {
-            try {
-                val conn = (URL(u).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 15000
-                    readTimeout = 15000
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-                }
-                if (conn.responseCode != 200) continue
-                val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                val root = JSONArray(raw)
-                val first = root.opt(0)
-                val sb = StringBuilder()
-                if (first is JSONArray) {
-                    for (i in 0 until first.length()) {
-                        val item = first.opt(i)
-                        if (item is JSONArray) sb.append(item.optString(0, ""))
-                        else if (item is String) sb.append(item)
-                    }
-                } else if (first is String) {
-                    sb.append(first)
-                }
-                val out = sb.toString().trim()
-                if (out.isNotEmpty()) return out
-            } catch (_: Exception) {}
-        }
+    private var bingTok = ""
+    private var bingTs = 0L
+
+    private fun getBingToken(): String {
+        val now = System.currentTimeMillis()
+        if (bingTok.isNotBlank() && now - bingTs < 480000L) return bingTok
+        try {
+            val c = (URL("https://edge.microsoft.com/translate/auth").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000; readTimeout = 10000; setRequestProperty("User-Agent", "Mozilla/5.0")
+            }
+            if (c.responseCode == 200) {
+                val t = c.inputStream.bufferedReader().use { it.readText() }.trim()
+                if (t.isNotBlank()) { bingTok = t; bingTs = now; return t }
+            }
+        } catch (_: Exception) {}
         return ""
     }
 
-    private suspend fun translateOne(text: String, target: String): String {
-        repeat(2) { attempt ->
-            val res = gtxTranslate(text, target)
-            if (res.isNotBlank()) return res
-            delay(400L * (attempt + 1))
-        }
+    private fun bingBatch(texts: List<String>, target: String): List<String>? {
+        try {
+            val tok = getBingToken()
+            if (tok.isBlank()) return null
+            val body = JSONArray().apply { texts.forEach { put(JSONObject().put("Text", it)) } }
+            val c = (URL("https://api-edge.cognitive.microsofttranslator.com/translate?to=$target&api-version=3.0").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 15000
+                setRequestProperty("Authorization", "Bearer $tok")
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                setRequestProperty("User-Agent", "Mozilla/5.0")
+            }
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            if (c.responseCode != 200) return null
+            val arr = JSONArray(c.inputStream.bufferedReader().use { it.readText() })
+            if (arr.length() != texts.size) return null
+            return List(texts.size) { i ->
+                arr.optJSONObject(i)?.optJSONArray("translations")?.optJSONObject(0)?.optString("text", "")?.trim().orEmpty().ifEmpty { texts[i] }
+            }
+        } catch (_: Exception) { return null }
+    }
+
+    private fun gtxTranslate(text: String, target: String): String {
+        try {
+            val srcLang = if (target == "hi") "en" else "hi"
+            val q = URLEncoder.encode(text, "UTF-8")
+            val c = (URL("https://api.mymemory.translated.net/get?q=$q&langpair=$srcLang|$target").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000; readTimeout = 10000; setRequestProperty("User-Agent", "Mozilla/5.0")
+            }
+            if (c.responseCode == 200) {
+                val out = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                    .optJSONObject("responseData")?.optString("translatedText", "")?.trim() ?: ""
+                if (out.isNotEmpty() && !out.startsWith("MYMEMORY WARNING")) return out
+            }
+        } catch (_: Exception) {}
         return text
     }
 
-    suspend fun translateCues(
-        cues: List<Cue>,
-        target: String,
-        onProgress: (Int, Int, Int) -> Unit
-    ): List<Cue> {
+    suspend fun translateCues(cues: List<Cue>, target: String, onProgress: (Int, Int, Int) -> Unit): List<Cue> {
         val total = cues.size
         val result = ArrayList<Cue>(total)
         onProgress(0, 0, total)
-
         var idx = 0
         while (idx < total) {
             val batch = mutableListOf<Cue>()
             var chars = 0
-            while (idx < total && batch.size < 12 && chars + cues[idx].text.length < 1100) {
-                batch.add(cues[idx])
-                chars += cues[idx].text.length + 2
-                idx++
+            while (idx < total && batch.size < 20 && chars + cues[idx].text.length < 2400) {
+                batch.add(cues[idx]); chars += cues[idx].text.length + 2; idx++
             }
-            if (batch.isEmpty()) {
-                batch.add(cues[idx])
-                idx++
-            }
-
-            val joined = batch.joinToString("\n") { it.text.replace("\n", " ").trim() }
-            val translated = gtxTranslate(joined, target)
-            val lines = if (translated.isNotBlank()) translated.lines() else emptyList()
-
-            if (lines.size == batch.size) {
-                for (i in batch.indices) {
-                    val t = lines[i].trim().ifEmpty { batch[i].text }
-                    result.add(Cue(batch[i].timing, t))
-                }
+            if (batch.isEmpty()) { batch.add(cues[idx]); idx++ }
+            val clean = batch.map { it.text.replace("\n", " ").trim() }
+            val out = bingBatch(clean, target)
+            if (out != null) {
+                for (i in batch.indices) result.add(Cue(batch[i].timing, out[i]))
             } else {
-                for (cue in batch) {
-                    result.add(Cue(cue.timing, translateOne(cue.text, target)))
+                for (i in batch.indices) {
+                    result.add(Cue(batch[i].timing, gtxTranslate(clean[i], target)))
                     delay(120L)
                 }
             }
-
-            val done = result.size
-            onProgress(min(100, (done * 100) / max(1, total)), done, total)
-            delay(180L)
+            onProgress(min(100, (result.size * 100) / max(1, total)), result.size, total)
+            delay(100L)
         }
         return result
     }

@@ -87,6 +87,7 @@ class MainActivity : AppCompatActivity() {
                 val url = SubTubeEngine.extractUrl(txt)
                 lastAutoCheckedUrl = url
                 etUrl.setText(url)
+                btnCheck.performClick()
                 SubTubeEngine.fetchQualities(url)
             } else Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show()
         }
