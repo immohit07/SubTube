@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/bg_dark" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="18dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal" android:paddingBottom="14dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="SubTube" android:textColor="@color/text_primary"
+                    android:textSize="26sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Dynamic Quality + Opus Audio + Dual Subtitles"
+                    android:textColor="@color/text_secondary" android:textSize="12sp" />
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnUpdate"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content" android:layout_height="40dp"
+                android:text="Update" android:textColor="@color/text_primary"
+                android:textSize="12sp" app:cornerRadius="12dp" app:strokeColor="@color/stroke_dark" />
+        </LinearLayout>
+
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent"
+            android:layout_height="wrap_content" app:cardBackgroundColor="@color/card_dark"
+            app:cardCornerRadius="18dp" app:strokeColor="@color/stroke_dark" app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:hint="YouTube Link paste karo" app:boxStrokeColor="@color/accent"
+                    app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp"
+                    app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/etUrl"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:inputType="textUri" android:maxLines="2"
+                        android:textColor="@color/text_primary" android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnPaste"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1"
+                        android:layout_marginEnd="6dp" android:text="Paste" app:cornerRadius="12dp" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnCheck"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1.2"
+                        android:layout_marginEnd="6dp" android:text="Check Quality" app:cornerRadius="12dp" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnClear"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content" android:layout_height="42dp"
+                        android:text="Clear" android:textColor="@color/text_secondary"
+                        app:cornerRadius="12dp" app:strokeColor="@color/stroke_dark" />
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:text="Available Qualities"
+                        android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvAudioInfo" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:text="Audio: Best Opus"
+                        android:textColor="@color/blue" android:textSize="12sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView android:id="@+id/tvQualityHint" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                    android:text="Link paste karo, available qualities yahan aa jayengi."
+                    android:textColor="@color/text_secondary" android:textSize="12sp" />
+
+                <com.google.android.material.chip.ChipGroup android:id="@+id/chipGroupQuality"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" app:selectionRequired="true" app:singleSelection="true" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnDownload"
+                        android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1"
+                        android:text="Download + Subtitles" android:textColor="#FFFFFF"
+                        android:textSize="15sp" android:textStyle="bold"
+                        app:backgroundTint="@color/accent" app:cornerRadius="14dp" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnCancel"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content" android:layout_height="52dp"
+                        android:layout_marginStart="8dp" android:text="Stop" android:textColor="@color/accent"
+                        android:visibility="gone" app:cornerRadius="14dp" app:strokeColor="@color/accent" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView android:id="@+id/cardProgress"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" app:cardBackgroundColor="@color/card_dark"
+            app:cardCornerRadius="18dp" app:strokeColor="@color/stroke_dark" app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
+                <TextView android:id="@+id/tvStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="Engine setup ho raha hai..."
+                    android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tvTitle" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                    android:ellipsize="end" android:maxLines="2" android:textColor="@color/text_secondary"
+                    android:textSize="13sp" android:visibility="gone" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:text="Video Download"
+                        android:textColor="@color/text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/tvVideoDetail" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:text="0%"
+                        android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
+                </LinearLayout>
+                <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/pbVideo"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp" android:max="100" android:progress="0"
+                    app:indicatorColor="@color/accent" app:trackColor="@color/stroke_dark"
+                    app:trackCornerRadius="6dp" app:trackThickness="8dp" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" android:orientation="horizontal">
+                    <TextView android:id="@+id/tvAudioLabel" android:layout_width="0dp"
+                        android:layout_height="wrap_content" android:layout_weight="1"
+                        android:text="Audio (Best Opus)" android:textColor="@color/text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/tvAudioDetail" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:text="0%"
+                        android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
+                </LinearLayout>
+                <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/pbAudio"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp" android:max="100" android:progress="0"
+                    app:indicatorColor="@color/blue" app:trackColor="@color/stroke_dark"
+                    app:trackCornerRadius="6dp" app:trackThickness="8dp" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" android:orientation="horizontal">
+                    <TextView android:id="@+id/tvSubLabel" android:layout_width="0dp"
+                        android:layout_height="wrap_content" android:layout_weight="1"
+                        android:text="Subtitles Translate" android:textColor="@color/text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/tvSubDetail" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:text="0%"
+                        android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
+                </LinearLayout>
+                <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/pbSub"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp" android:max="100" android:progress="0"
+                    app:indicatorColor="@color/teal" app:trackColor="@color/stroke_dark"
+                    app:trackCornerRadius="6dp" app:trackThickness="8dp" />
+
+                <com.google.android.material.button.MaterialButton android:id="@+id/btnPlay"
+                    android:layout_width="match_parent" android:layout_height="46dp"
+                    android:layout_marginTop="14dp" android:text="Play Saved Video"
+                    android:textColor="#09110B" android:textStyle="bold" android:visibility="gone"
+                    app:backgroundTint="@color/teal" app:cornerRadius="12dp" />
+
+                <TextView android:id="@+id/tvLogs" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                    android:background="@color/bg_dark" android:fontFamily="monospace" android:padding="10dp"
+                    android:text="Saved path: Downloads/SubTube/" android:textColor="@color/text_secondary" android:textSize="11sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+</ScrollView>
