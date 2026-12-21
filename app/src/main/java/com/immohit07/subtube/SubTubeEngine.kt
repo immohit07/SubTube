@@ -179,7 +179,7 @@ object SubTubeEngine {
         url: String,
         allowRetry: Boolean = true
     ): JSONObject {
-        val clients = listOf("android", "tv_embedded", "ios", "web")
+        val clients = listOf("android_vr", "android", "web_safari", "tv_embedded", "ios", "web")
         var lastErr: Exception? = null
 
         fun isBotWall(msg: String?): Boolean {
@@ -188,6 +188,8 @@ object SubTubeEngine {
         }
 
         for (client in clients) {
+            val procTag = "${PROCESS_ID}_${client}_${System.nanoTime()}"
+            activeProcTags.add(procTag)
             try {
                 val req = YoutubeDLRequest(url).apply {
                     addOption("--dump-single-json")
@@ -198,8 +200,7 @@ object SubTubeEngine {
                     addOption("-f", "bv*+ba/b")
                     addOption("--extractor-args", "youtube:player_client=$client")
                 }
-                val res = YoutubeDL.getInstance().execute(req, PROCESS_ID)
-                activeProcTags.remove(procTag)
+                val res = YoutubeDL.getInstance().execute(req, procTag)
                 val jsonText = res.out.trim().lines().lastOrNull { it.trim().startsWith("{") }
                     ?: throw IllegalStateException("Could not fetch video info.")
                 return JSONObject(jsonText)
@@ -208,6 +209,9 @@ object SubTubeEngine {
             } catch (e: Exception) {
                 lastErr = e
                 log("Client $client failed: ${e.message}")
+            } finally {
+                activeProcTags.remove(procTag)
+                try { YoutubeDL.getInstance().destroyProcessById(procTag) } catch (_: Exception) {}
             }
         }
 
