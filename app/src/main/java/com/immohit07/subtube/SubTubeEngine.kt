@@ -154,7 +154,7 @@ object SubTubeEngine {
                 cachedUrl = url
                 cachedInfo = info
                 log("Title: $title")
-                log("Found ${options.size} qualities \vert{}$audioLabel")
+                log("Found ${options.size} qualities  | $audioLabel")
                 _state.update {
                     it.copy(
                         busy = false, fetchingQualities = false, title = title,
