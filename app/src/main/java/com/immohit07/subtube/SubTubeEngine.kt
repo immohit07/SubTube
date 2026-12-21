@@ -137,7 +137,7 @@ object SubTubeEngine {
                     )
                 }
                 SubTubeApp.initDeferred.await().getOrThrow()
-                val info = executeInfoWithFallback(appContext, url)
+                val info = executeInfoWithFallback(SubTubeApp.appContext, url)
                 val title = info.optString("title", "YouTube_Video")
                 val (options, audioLabel) = parseAvailableQualities(info)
                 if (options.isEmpty()) throw IllegalStateException("No playable quality found.")
@@ -333,7 +333,7 @@ object SubTubeEngine {
                 SubTubeApp.initDeferred.await().getOrThrow()
 
                 val info = if (url == cachedUrl && cachedInfo != null) cachedInfo!! else {
-executeInfoWithFallback(appContext, url).also { cachedUrl = url; cachedInfo = it }
+executeInfoWithFallback(SubTubeApp.appContext, url).also { cachedUrl = url; cachedInfo = it }
                 }
 
                 val title = info.optString("title", "YouTube_Video")
