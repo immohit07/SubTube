@@ -315,11 +315,12 @@ object SubTubeEngine {
 
                 val cand = VideoCand(qualityP, if (h > 0) h else qualityP, fid, isVideoOnly, fps, codecScore, tbr, estBytes)
                 val ex = buckets[qualityP]
+                val candScore = cand.tbr + (cand.codecScore * 120.0)
+                val exScore = ex?.let { it.tbr + (it.codecScore * 120.0) } ?: -1.0
                 val better = ex == null ||
                     (cand.isVideoOnly && !ex.isVideoOnly) ||
                     (cand.isVideoOnly == ex.isVideoOnly && cand.fps > ex.fps) ||
-                    (cand.isVideoOnly == ex.isVideoOnly && cand.fps == ex.fps && cand.codecScore > ex.codecScore) ||
-                    (cand.isVideoOnly == ex.isVideoOnly && cand.fps == ex.fps && cand.codecScore == ex.codecScore && cand.tbr > ex.tbr)
+                    (cand.isVideoOnly == ex.isVideoOnly && cand.fps == ex.fps && candScore > exScore)
                 if (better) buckets[qualityP] = cand
             }
         }
@@ -377,10 +378,13 @@ object SubTubeEngine {
                 log("Title: $title")
 
                 val fmt = if (selected != null) {
+                    val h = selected.rawHeight.takeIf { it in 144..4320 } ?: selected.qualityP
                     if (selected.isVideoOnly) {
-                        "${selected.formatId}+ba[acodec^=opus]/${selected.formatId}+ba/bv*[height<=${selected.rawHeight}]+ba[acodec^=opus]/bv*[height<=${selected.rawHeight}]+ba/b"
-                    } else "${selected.formatId}/b"
-                } else "bv*+ba[acodec^=opus]/bv*+ba/b"
+                        "${selected.formatId}+ba[acodec^=opus]/${selected.formatId}+ba/bv*[height<=$h]+ba[acodec^=opus]/bv*[height<=$h]+ba/bv*+ba/b"
+                    } else {
+                        "${selected.formatId}+ba[acodec^=opus]/${selected.formatId}/bv*[height<=$h]+ba/b/bv*+ba/b"
+                    }
+                } else "bv*+ba[acodec^=opus]/bv*+ba/bv*+ba/b"
 
                 val expectTwo = selected?.isVideoOnly ?: true
                 val dlReq = YoutubeDLRequest(url).apply {
