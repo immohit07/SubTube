@@ -311,7 +311,7 @@ object SubTubeEngine {
                     vcodec.startsWith("vp9") || vcodec.startsWith("vp09") -> 3
                     vcodec.startsWith("av01") || vcodec.startsWith("avc1") -> 2
                     else -> 1
-                } + if (proto.startsWith("m3u8")) -1 else 0
+                } + if (proto.startsWith("m3u8")) -100 else 0
 
                 val cand = VideoCand(qualityP, if (h > 0) h else qualityP, fid, isVideoOnly, fps, codecScore, tbr, estBytes)
                 val ex = buckets[qualityP]
