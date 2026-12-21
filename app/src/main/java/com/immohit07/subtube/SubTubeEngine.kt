@@ -98,7 +98,6 @@ object SubTubeEngine {
             log("Checking yt-dlp updates...")
             try {
                 SubTubeApp.initDeferred.await().getOrThrow()
-                try { com.yausername.youtubedl_android.YoutubeDL.getInstance().updateYoutubeDL(SubTubeApp.appContext) } catch (_: Exception) {}
                 val res = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext)
                 val msg = "Update status: ${res?.name ?: "DONE"}"
                 log(msg)
@@ -146,6 +145,7 @@ object SubTubeEngine {
                     )
                 }
                 SubTubeApp.initDeferred.await().getOrThrow()
+                refreshYtDlpIfNeeded()
                 val info = executeInfoWithFallback(url)
                 val title = info.optString("title", "YouTube_Video")
                 val (options, audioLabel) = parseAvailableQualities(info)
@@ -173,6 +173,17 @@ object SubTubeEngine {
         }
     }
 
+
+    private var lastYtDlpRefreshMs = 0L
+
+    private fun refreshYtDlpIfNeeded(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastYtDlpRefreshMs < 6 * 60 * 60 * 1000L) return
+        try {
+            com.yausername.youtubedl_android.YoutubeDL.getInstance().updateYoutubeDL(SubTubeApp.appContext)
+            lastYtDlpRefreshMs = now
+        } catch (_: Exception) {}
+    }
 
     private val activeProcTags = java.util.Collections.synchronizedList(mutableListOf<String>())
 
@@ -225,6 +236,7 @@ object SubTubeEngine {
             log("Bot/sign-in wall hit; retrying fallback chain once...")
             try {
                 SubTubeApp.initDeferred.await().getOrThrow()
+                refreshYtDlpIfNeeded(force = true)
                 return executeInfoWithFallback(url, allowRetry = false)
             } catch (re: CancellationException) {
                 throw re
