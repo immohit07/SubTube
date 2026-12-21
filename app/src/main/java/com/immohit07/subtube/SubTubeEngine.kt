@@ -98,6 +98,7 @@ object SubTubeEngine {
             log("Checking yt-dlp updates...")
             try {
                 SubTubeApp.initDeferred.await().getOrThrow()
+                try { com.yausername.youtubedl_android.YoutubeDL.getInstance().updateYoutubeDL(SubTubeApp.appContext) } catch (_: Exception) {}
                 val res = YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext)
                 val msg = "Update status: ${res?.name ?: "DONE"}"
                 log(msg)
@@ -179,7 +180,7 @@ object SubTubeEngine {
         url: String,
         allowRetry: Boolean = true
     ): JSONObject {
-        val clients = listOf("android_vr", "android", "web_safari", "tv_embedded", "ios", "web")
+        val clients = listOf("android", "ios", "web_safari", "tv_embedded", "web", "android_vr")
         var lastErr: Exception? = null
 
         fun isBotWall(msg: String?): Boolean {

@@ -11,11 +11,13 @@ import kotlinx.coroutines.launch
 
 class SubTubeApp : Application() {
     companion object {
+        lateinit var appContext: android.content.Context
         val initDeferred = CompletableDeferred<Result<Unit>>()
     }
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     override fun onCreate() {
         super.onCreate()
+        appContext = applicationContext
         appScope.launch {
             try {
                 YoutubeDL.getInstance().init(applicationContext)
