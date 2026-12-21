@@ -55,6 +55,7 @@ class MainActivity : AppCompatActivity() {
         tvAudioInfo = findViewById(R.id.tvAudioInfo)
         btnDownload = findViewById(R.id.btnDownload)
         btnCheck = findViewById(R.id.btnCheck)
+        btnCheck.visibility = View.GONE
         btnCancel = findViewById(R.id.btnCancel)
         btnUpdate = findViewById(R.id.btnUpdate)
         btnPlay = findViewById(R.id.btnPlay)

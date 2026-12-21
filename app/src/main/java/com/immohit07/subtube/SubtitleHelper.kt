@@ -1,4 +1,10 @@
 package com.immohit07.subtube
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.languageid.LanguageIdentification
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.TranslatorOptions
 
 import android.content.ContentValues
 import android.content.Context
@@ -196,86 +202,67 @@ object SubtitleHelper {
     private var bingTok = ""
     private var bingTs = 0L
 
-    private fun getBingToken(): String {
-        val now = System.currentTimeMillis()
-        if (bingTok.isNotBlank() && now - bingTs < 480000L) return bingTok
-        try {
-            val c = (URL("https://edge.microsoft.com/translate/auth").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10000; readTimeout = 10000; setRequestProperty("User-Agent", "Mozilla/5.0")
-            }
-            if (c.responseCode == 200) {
-                val t = c.inputStream.bufferedReader().use { it.readText() }.trim()
-                if (t.isNotBlank()) { bingTok = t; bingTs = now; return t }
-            }
-        } catch (_: Exception) {}
-        return ""
-    }
-
-    private fun bingBatch(texts: List<String>, target: String): List<String>? {
-        try {
-            val tok = getBingToken()
-            if (tok.isBlank()) return null
-            val body = JSONArray().apply { texts.forEach { put(JSONObject().put("Text", it)) } }
-            val c = (URL("https://api-edge.cognitive.microsofttranslator.com/translate?to=$target&api-version=3.0").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 15000
-                setRequestProperty("Authorization", "Bearer $tok")
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                setRequestProperty("User-Agent", "Mozilla/5.0")
-            }
-            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            if (c.responseCode != 200) return null
-            val arr = JSONArray(c.inputStream.bufferedReader().use { it.readText() })
-            if (arr.length() != texts.size) return null
-            return List(texts.size) { i ->
-                arr.optJSONObject(i)?.optJSONArray("translations")?.optJSONObject(0)?.optString("text", "")?.trim().orEmpty().ifEmpty { texts[i] }
-            }
-        } catch (_: Exception) { return null }
-    }
-
-    private fun gtxTranslate(text: String, target: String): String {
-        try {
-            val srcLang = if (target == "hi") "en" else "hi"
-            val q = URLEncoder.encode(text, "UTF-8")
-            val c = (URL("https://api.mymemory.translated.net/get?q=$q&langpair=$srcLang|$target").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10000; readTimeout = 10000; setRequestProperty("User-Agent", "Mozilla/5.0")
-            }
-            if (c.responseCode == 200) {
-                val out = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                    .optJSONObject("responseData")?.optString("translatedText", "")?.trim() ?: ""
-                if (out.isNotEmpty() && !out.startsWith("MYMEMORY WARNING")) return out
-            }
-        } catch (_: Exception) {}
-        return text
-    }
-
-    suspend fun translateCues(cues: List<Cue>, target: String, onProgress: (Int, Int, Int) -> Unit): List<Cue> {
+    suspend fun translateCues(
+        cues: List<Cue>,
+        target: String,
+        onProgress: (Int, Int, Int) -> Unit
+    ): List<Cue> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val total = cues.size
-        val result = ArrayList<Cue>(total)
-        onProgress(0, 0, total)
-        var idx = 0
-        while (idx < total) {
-            val batch = mutableListOf<Cue>()
-            var chars = 0
-            while (idx < total && batch.size < 20 && chars + cues[idx].text.length < 2400) {
-                batch.add(cues[idx]); chars += cues[idx].text.length + 2; idx++
-            }
-            if (batch.isEmpty()) { batch.add(cues[idx]); idx++ }
-            val clean = batch.map { it.text.replace("\n", " ").trim() }
-            val out = bingBatch(clean, target)
-            if (out != null) {
-                for (i in batch.indices) result.add(Cue(batch[i].timing, out[i]))
-            } else {
-                for (i in batch.indices) {
-                    result.add(Cue(batch[i].timing, gtxTranslate(clean[i], target)))
-                    delay(120L)
-                }
-            }
-            onProgress(min(100, (result.size * 100) / max(1, total)), result.size, total)
-            delay(100L)
-        }
-        return result
-    }
+        if (total == 0) return@withContext emptyList()
 
+        val targetLang = TranslateLanguage.fromLanguageTag(target) ?: TranslateLanguage.HINDI
+        val sample = cues.asSequence()
+            .map { cleanText(it.text) }
+            .filter { it.length > 3 }
+            .take(8)
+            .joinToString(" ")
+
+        val langId = LanguageIdentification.getClient()
+        val srcLang = try {
+            val tag = if (sample.isNotBlank()) Tasks.await(langId.identifyLanguage(sample)) else "en"
+            if (tag == "und") TranslateLanguage.ENGLISH
+            else TranslateLanguage.fromLanguageTag(tag) ?: TranslateLanguage.ENGLISH
+        } catch (_: Exception) {
+            TranslateLanguage.ENGLISH
+        } finally {
+            langId.close()
+        }
+
+        if (srcLang == targetLang) {
+            onProgress(100, total, total)
+            return@withContext cues
+        }
+
+        val options = TranslatorOptions.Builder()
+            .setSourceLanguage(srcLang)
+            .setTargetLanguage(targetLang)
+            .build()
+        val translator = Translation.getClient(options)
+
+        try {
+            onProgress(1, 0, total)
+            Tasks.await(translator.downloadModelIfNeeded(DownloadConditions.Builder().build()))
+            val out = ArrayList<Cue>(total)
+            for (i in cues.indices) {
+                val clean = cleanText(cues[i].text)
+                val translated = if (clean.isBlank()) {
+                    ""
+                } else {
+                    try {
+                        Tasks.await(translator.translate(clean))
+                    } catch (_: Exception) {
+                        clean
+                    }
+                }
+                out.add(Cue(cues[i].timing, translated))
+                val done = i + 1
+                onProgress(((done * 100) / total).coerceIn(1, 100), done, total)
+            }
+            out
+        } finally {
+            translator.close()
+        }
+    }
     fun saveSrt(cues: List<Cue>, file: File) {
         file.bufferedWriter(Charsets.UTF_8).use { w ->
             cues.forEachIndexed { idx, cue -> w.write("${idx + 1}\n${cue.timing}\n${cue.text}\n\n") }
